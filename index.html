@@ -99,9 +99,14 @@
             <span id="socketStatusText" class="text-xs text-slate-400">Chưa kết nối</span>
         </div>
         <div id="userInfo" class="flex items-center space-x-4 text-sm">
-            <div id="userDetailGroup">
-                Biệt danh: <span id="userNickname" class="font-semibold text-yellow-400">---</span> | 
-                Số dư: <span id="userBalance" class="font-bold text-green-400">0</span>đ
+            <div id="userDetailGroup" class="flex items-center space-x-2">
+                <span>Biệt danh: <span id="userNickname" class="font-semibold text-yellow-400">---</span></span>
+                <span>|</span>
+                <span>Số dư: <span id="userBalance" class="font-bold text-green-400">0</span>đ</span>
+                <!-- NÚT LOAD LẠI SỐ DƯ -->
+                <button onclick="refreshBalance()" title="Tải lại số dư" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-2 py-0.5 rounded text-slate-200 transition active:scale-95 flex items-center gap-1">
+                    🔄 Reload
+                </button>
             </div>
             <div id="adminBadge" class="hidden font-bold text-red-500 bg-red-950/50 border border-red-800 px-2 py-0.5 rounded text-xs">
                 QUẢN TRỊ VIÊN
@@ -237,6 +242,38 @@
                     </div>
                     <div id="historyGrid" class="flex flex-wrap gap-2 pt-2"></div>
                 </div>
+
+                <!-- KHU VỰC LỊCH SỬ THẮNG THUA -->
+                <div class="bg-cardbg p-5 rounded-xl border border-slate-700 space-y-3">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-700">
+                        <h3 class="text-sm font-bold text-slate-100 flex items-center gap-2">
+                            📜 Lịch Sử Đặt Cược & Thắng Thua
+                        </h3>
+                        <button onclick="clearBetHistory()" class="text-xs text-slate-400 hover:text-red-400 transition">
+                            🗑 Xóa nhật ký
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto max-h-64 overflow-y-auto">
+                        <table class="w-full text-left text-xs text-slate-300">
+                            <thead class="bg-slate-900/90 sticky top-0 uppercase text-slate-400 border-b border-slate-700">
+                                <tr>
+                                    <th class="p-2.5">Phiên</th>
+                                    <th class="p-2.5">Thời gian</th>
+                                    <th class="p-2.5">Cửa Cược</th>
+                                    <th class="p-2.5">Tiền Cược</th>
+                                    <th class="p-2.5">Kết Quả</th>
+                                    <th class="p-2.5 text-right">Biến Động</th>
+                                </tr>
+                            </thead>
+                            <tbody id="betHistoryTableBody" class="divide-y divide-slate-800 font-mono">
+                                <tr>
+                                    <td colspan="6" class="p-4 text-center text-slate-500 font-sans">Chưa có lịch sử cược nào.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
             </div>
 
             <!-- CỘT 2: CONTROL PANEL AUTO-BET -->
@@ -312,6 +349,10 @@
         let statProfit = 0;
         let lastLossAmount = 0;
 
+        // Lưu vết cược phục vụ ghi lịch sử thắng thua
+        let lastBetInfo = null;
+        let betHistoryLog = [];
+
         function md5(text) {
             return CryptoJS.MD5(text).toString();
         }
@@ -368,6 +409,15 @@
                 message.style.background = "rgba(255,70,70,.25)";
             } else {
                 message.style.background = "rgba(50,220,120,.25)";
+            }
+        }
+
+        // HÀM REFRESH SỐ DƯ TỪ SOCKET
+        function refreshBalance() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send('42/txmd5,["get-current-my-info",null]');
+            } else {
+                alert("Chưa kết nối Socket, vui lòng kiểm tra lại!");
             }
         }
 
@@ -632,7 +682,9 @@
                 balance = data.balance || balance;
                 document.getElementById("userBalance").innerText = balance.toLocaleString();
 
-                if (prize > 0) {
+                const isWin = prize > 0;
+
+                if (isWin) {
                     statWin++;
                     statProfit += prize;
                     if (x2Enabled) {
@@ -648,6 +700,26 @@
                         x2Pending = true;
                     }
                 }
+
+                // Ghi vào bảng lịch sử cược
+                const recordSessId = lastBetInfo ? lastBetInfo.sessionId : (data.referenceId || currentSessionId || "---");
+                const recordType = lastBetInfo ? lastBetInfo.type : "---";
+                const recordAmt = lastBetInfo ? lastBetInfo.amount : Math.abs(prize);
+
+                betHistoryLog.unshift({
+                    sessionId: recordSessId,
+                    time: new Date().toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                    type: recordType,
+                    amount: recordAmt,
+                    prize: prize,
+                    isWin: isWin
+                });
+
+                if (betHistoryLog.length > 50) betHistoryLog.pop();
+                renderBetHistory();
+
+                lastBetInfo = null; // reset vết cược
+
                 updateStatsUI();
                 if (currentLoginUn) registerOrUpdateUser(currentLoginUn, document.getElementById("password").value, balance, autoRunning);
             }
@@ -739,6 +811,13 @@
             const predText = document.getElementById("aiPrediction").innerText;
             const betType = predText.includes("TÀI") ? "TAI" : "XIU";
 
+            // Lưu thông tin lệnh cược
+            lastBetInfo = {
+                sessionId: currentSessionId,
+                type: betType,
+                amount: currentAmount
+            };
+
             const betData = {
                 type: betType,
                 amount: currentAmount,
@@ -770,6 +849,50 @@
 
             document.getElementById("statTaiCount").innerText = taiCount;
             document.getElementById("statXiuCount").innerText = xiuCount;
+        }
+
+        // HÀM HIỂN THỊ BẢNG LỊCH SỬ THẮNG THUA
+        function renderBetHistory() {
+            const tbody = document.getElementById("betHistoryTableBody");
+            tbody.innerHTML = "";
+
+            if (betHistoryLog.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-500 font-sans">Chưa có lịch sử cược nào.</td></tr>`;
+                return;
+            }
+
+            betHistoryLog.forEach(item => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-800/40 transition";
+
+                const isTai = item.type === "TAI";
+                const typeBadge = isTai 
+                    ? `<span class="text-taiColor font-bold bg-green-950/60 border border-green-800/60 px-1.5 py-0.5 rounded text-[11px]">TÀI</span>`
+                    : `<span class="text-xiuColor font-bold bg-red-950/60 border border-red-800/60 px-1.5 py-0.5 rounded text-[11px]">XỈU</span>`;
+
+                const resultBadge = item.isWin
+                    ? `<span class="text-green-400 font-bold bg-green-900/40 px-2 py-0.5 rounded">THẮNG</span>`
+                    : `<span class="text-red-400 font-bold bg-red-900/40 px-2 py-0.5 rounded">THUA</span>`;
+
+                const prizeText = item.prize > 0
+                    ? `<span class="text-green-400 font-bold">+${item.prize.toLocaleString()}đ</span>`
+                    : `<span class="text-red-400 font-bold">${item.prize.toLocaleString()}đ</span>`;
+
+                tr.innerHTML = `
+                    <td class="p-2.5 font-bold text-blue-400">#${item.sessionId}</td>
+                    <td class="p-2.5 text-slate-400 text-[11px]">${item.time}</td>
+                    <td class="p-2.5">${typeBadge}</td>
+                    <td class="p-2.5 font-semibold text-slate-200">${item.amount.toLocaleString()}đ</td>
+                    <td class="p-2.5">${resultBadge}</td>
+                    <td class="p-2.5 text-right font-bold">${prizeText}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function clearBetHistory() {
+            betHistoryLog = [];
+            renderBetHistory();
         }
 
         function updateStatsUI() {
