@@ -68,7 +68,8 @@
             background: rgba(0, 0, 0, 0.9);
             border: 1px solid #00ffff;
             border-radius: 8px;
-            min-width: 150px;
+            min-width: 220px;
+            max-width: 260px;
             overflow: hidden;
         }
 
@@ -95,6 +96,101 @@
             color: #fff;
         }
 
+        /* ===== LỊCH SỬ DỰ ĐOÁN ===== */
+        .menu-history {
+            border-top: 1px solid #555;
+            background: rgba(0, 0, 0, 0.6);
+        }
+
+        .menu-history-title {
+            padding: 8px 10px;
+            color: #ff66b2;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            border-bottom: 1px solid #333;
+            background: rgba(0, 0, 0, 0.9);
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .menu-history-title .stats {
+            color: #ffd700;
+            font-size: 11px;
+        }
+
+        .history-list {
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 4px;
+        }
+
+        .history-list::-webkit-scrollbar {
+            width: 4px;
+        }
+        .history-list::-webkit-scrollbar-thumb {
+            background: #00ffff;
+            border-radius: 2px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 8px;
+            color: #fff;
+            font-size: 12px;
+            border-bottom: 1px solid #222;
+            gap: 6px;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-item .h-session {
+            color: #ffd700;
+            font-weight: bold;
+            min-width: 48px;
+            font-size: 11px;
+        }
+
+        .history-item .h-pred {
+            flex: 1;
+            text-align: center;
+            font-weight: bold;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .history-item .h-pred.tai {
+            color: #ff3366;
+            text-shadow: 0 0 4px #ff3366;
+        }
+
+        .history-item .h-pred.xiu {
+            color: #00ffff;
+            text-shadow: 0 0 4px #00ffff;
+        }
+
+        .history-item .h-status {
+            font-size: 14px;
+            min-width: 18px;
+            text-align: center;
+        }
+
+        .history-empty {
+            padding: 15px;
+            text-align: center;
+            color: #888;
+            font-size: 12px;
+            font-style: italic;
+        }
+
+        /* ===== END LỊCH SỬ ===== */
+
         /* Robot Rotation */
         .gif-container {
             transition: transform 0.3s ease;
@@ -112,7 +208,7 @@
             transform: rotate(270deg);
         }
 
-        /* Giao diện Tool - Nhỏ bằng 3/10 màn hình và có thể di chuyển */
+        /* Giao diện Tool */
         #tool-ui {
             position: fixed;
             top: 20%;
@@ -126,7 +222,6 @@
             justify-content: center;
         }
 
-        /* CONTAINER CHỨA GIF VÀ TEXT OVERLAY */
         .gif-container {
             position: relative;
             width: 100%;
@@ -141,7 +236,6 @@
             cursor: grabbing;
         }
 
-        /* Hình ảnh GIF gốc */
         .gif-container img {
             width: 100%;
             height: auto;
@@ -149,7 +243,6 @@
             pointer-events: none;
         }
 
-        /* Lớp phủ Text nằm gọn trong khung của ảnh GIF */
         .overlay-content {
             position: absolute;
             top: 28%;
@@ -166,7 +259,6 @@
             overflow: hidden;
         }
 
-        /* Tinh chỉnh Font để vừa khít khung */
         .session-id {
             color: #ffd700;
             font-size: clamp(0.5rem, 1.3vw, 0.75rem);
@@ -208,7 +300,6 @@
             animation: blink 1s infinite;
         }
 
-        /* Thanh tiến trình độ tin cậy */
         .progress-wrapper {
             width: 92%;
             background: rgba(0, 0, 0, 0.5);
@@ -237,15 +328,8 @@
         }
 
         @keyframes blink {
-
-            0%,
-            100% {
-                opacity: 1;
-            }
-
-            50% {
-                opacity: 0.3;
-            }
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
         }
     </style>
 </head>
@@ -266,6 +350,17 @@
             <div class="menu-item active" id="btn-hu" onclick="switchTable('hu')">BÀN HŨ</div>
             <div class="menu-item" id="btn-md5" onclick="switchTable('md5')">BÀN MD5</div>
             <div class="menu-item" id="btn-rotate" onclick="rotateRobot()" style="border-top: 1px solid #555; margin-top: 5px; padding-top: 12px;">🔄 XOAY ROBOT</div>
+
+            <!-- LỊCH SỬ DỰ ĐOÁN -->
+            <div class="menu-history">
+                <div class="menu-history-title">
+                    <span>📜 LỊCH SỬ DỰ ĐOÁN</span>
+                    <span class="stats" id="history-stats">0/0</span>
+                </div>
+                <div class="history-list" id="history-list">
+                    <div class="history-empty">Chưa có dự đoán</div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -289,32 +384,20 @@
         // ==========================================
         // 0.5 ROBOT ROTATION CONTROL
         // ==========================================
-        let robotRotation = 0; // 0, 90, 180, 270
+        let robotRotation = 0;
 
         function rotateRobot() {
             const gifContainer = document.getElementById('drag-handle');
-            
-            // Xoay theo chiều kim đồng hồ: 0 -> 90 -> 180 -> 270 -> 0
             robotRotation = (robotRotation + 90) % 360;
-            
-            // Xóa tất cả class rotation cũ
             gifContainer.classList.remove('rotate-90', 'rotate-180', 'rotate-270');
-            
-            // Thêm class rotation mới
-            if (robotRotation === 90) {
-                gifContainer.classList.add('rotate-90');
-            } else if (robotRotation === 180) {
-                gifContainer.classList.add('rotate-180');
-            } else if (robotRotation === 270) {
-                gifContainer.classList.add('rotate-270');
-            }
-            
-            // Log để debug
+            if (robotRotation === 90) gifContainer.classList.add('rotate-90');
+            else if (robotRotation === 180) gifContainer.classList.add('rotate-180');
+            else if (robotRotation === 270) gifContainer.classList.add('rotate-270');
             console.log('Robot rotated to:', robotRotation + '°');
         }
 
         // ==========================================
-        // 1. TÍNH NĂNG KÉO THẢ NHƯ NÚT HOME ẢO IPHONE
+        // 1. KÉO THẢ TOOL
         // ==========================================
         const toolUI = document.getElementById('tool-ui');
         const dragHandle = document.getElementById('drag-handle');
@@ -324,44 +407,31 @@
 
         function onDragStart(e) {
             isDragging = true;
-            // Xác định tọa độ con trỏ (hỗ trợ cả chạm và chuột)
             const clientX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
             const clientY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
-
-            // Lấy vị trí hiện tại của Tool
             const rect = toolUI.getBoundingClientRect();
             initialLeft = rect.left;
             initialTop = rect.top;
-
             startX = clientX;
             startY = clientY;
         }
 
         function onDragMove(e) {
             if (!isDragging) return;
-            e.preventDefault(); // Ngăn cuộn trang web nền khi đang kéo tool
-
+            e.preventDefault();
             const clientX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
             const clientY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
-
-            // Tính độ lệch
             const dx = clientX - startX;
             const dy = clientY - startY;
-
             let newLeft = initialLeft + dx;
             let newTop = initialTop + dy;
-
-            // Giới hạn để tool không lọt ra khỏi màn hình
             const maxX = window.innerWidth - toolUI.offsetWidth;
             const maxY = window.innerHeight - toolUI.offsetHeight;
-
             newLeft = Math.max(0, Math.min(newLeft, maxX));
             newTop = Math.max(0, Math.min(newTop, maxY));
-
-            // Cập nhật vị trí
             toolUI.style.left = newLeft + 'px';
             toolUI.style.top = newTop + 'px';
-            toolUI.style.right = 'auto'; // Xóa right/bottom thừa
+            toolUI.style.right = 'auto';
             toolUI.style.bottom = 'auto';
         }
 
@@ -369,19 +439,15 @@
             isDragging = false;
         }
 
-        // Gắn sự kiện chuột
         dragHandle.addEventListener('mousedown', onDragStart);
         document.addEventListener('mousemove', onDragMove, { passive: false });
         document.addEventListener('mouseup', onDragEnd);
-
-        // Gắn sự kiện cảm ứng (Touch)
         dragHandle.addEventListener('touchstart', onDragStart, { passive: false });
         document.addEventListener('touchmove', onDragMove, { passive: false });
         document.addEventListener('touchend', onDragEnd);
 
-
         // ==========================================
-        // 2. CẤU HÌNH API VÀ THUẬT TOÁN AI
+        // 2. CẤU HÌNH API
         // ==========================================
         const apiHu = "https://wtx.tele68.com/v1/tx/lite-sessions?cp=R&cl=R&pf=web&at=897ccdd1391cdbb50091fe7cd3283dd7";
         const apiMd5 = "https://wtxmd52.tele68.com/v1/txmd5/sessions?cp=R&cl=R&pf=web&at=897ccdd1391cdbb50091fe7cd3283dd7";
@@ -391,7 +457,128 @@
         let isFetching = false;
         let aiTimeout = null;
 
-        // Menu Control
+        // ==========================================
+        // 3. LỊCH SỬ DỰ ĐOÁN
+        // ==========================================
+        let predictionHistory = []; // {sessionId, prediction, actual, status}
+
+        // Trích xuất kết quả (TÀI/XỈU) từ object session của API
+        function extractResult(sessionObj) {
+            if (!sessionObj) return null;
+
+            let total = null;
+            // Dạng mảng xúc xắc
+            if (Array.isArray(sessionObj.dice) && sessionObj.dice.length >= 3) {
+                total = sessionObj.dice.slice(0, 3).reduce((a, b) => a + Number(b), 0);
+            } else if (sessionObj.d1 !== undefined && sessionObj.d2 !== undefined && sessionObj.d3 !== undefined) {
+                total = Number(sessionObj.d1) + Number(sessionObj.d2) + Number(sessionObj.d3);
+            } else if (sessionObj.total !== undefined) {
+                total = Number(sessionObj.total);
+            } else if (sessionObj.sum !== undefined) {
+                total = Number(sessionObj.sum);
+            } else if (Array.isArray(sessionObj.resultList) && sessionObj.resultList.length >= 3) {
+                total = sessionObj.resultList.slice(0, 3).reduce((a, b) => a + Number(b), 0);
+            }
+
+            if (total !== null && !isNaN(total)) {
+                return total >= 11 ? 'TÀI' : 'XỈU';
+            }
+
+            // Dạng chuỗi kết quả
+            const str = String(
+                sessionObj.result || sessionObj.resultText || sessionObj.type ||
+                sessionObj.resultTruyenThong || ''
+            ).toUpperCase();
+
+            if (str.includes('TÀI') || str === 'TAI' || str === 'T') return 'TÀI';
+            if (str.includes('XỈU') || str === 'XIU' || str === 'X') return 'XỈU';
+
+            return null;
+        }
+
+        // Kiểm tra tất cả dự đoán đang chờ, đối chiếu với danh sách session mới
+        function checkPendingPredictions(list) {
+            if (!Array.isArray(list) || list.length === 0) return;
+            let changed = false;
+
+            for (const item of list) {
+                const sid = String(item.id ?? item.session ?? item.sessionId ?? '');
+                if (!sid) continue;
+
+                for (const p of predictionHistory) {
+                    if (p.status === 'pending' && String(p.sessionId) === sid) {
+                        const actual = extractResult(item);
+                        if (actual) {
+                            p.actual = actual;
+                            p.status = (actual === p.prediction) ? 'correct' : 'wrong';
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            if (changed) renderHistory();
+        }
+
+        // Render lịch sử ra menu
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            const statsEl = document.getElementById('history-stats');
+            if (!container) return;
+
+            if (predictionHistory.length === 0) {
+                container.innerHTML = '<div class="history-empty">Chưa có dự đoán</div>';
+                if (statsEl) statsEl.innerText = '0/0';
+                return;
+            }
+
+            // Đếm số đúng / tổng số đã hoàn thành
+            const finished = predictionHistory.filter(p => p.status === 'correct' || p.status === 'wrong');
+            const correct = finished.filter(p => p.status === 'correct').length;
+            if (statsEl) statsEl.innerText = correct + '/' + finished.length;
+
+            // Hiện mới nhất trước, giới hạn 20
+            const items = [...predictionHistory].reverse().slice(0, 20);
+
+            container.innerHTML = items.map(p => {
+                let icon, cls;
+                if (p.status === 'correct') { icon = '✔️'; cls = 'correct'; }
+                else if (p.status === 'wrong') { icon = '❌'; cls = 'wrong'; }
+                else { icon = '⏳'; cls = 'pending'; }
+
+                const predCls = p.prediction === 'TÀI' ? 'tai' : 'xiu';
+                return `<div class="history-item">
+                    <span class="h-session">#${p.sessionId}</span>
+                    <span class="h-pred ${predCls}">${p.prediction}</span>
+                    <span class="h-status ${cls}">${icon}</span>
+                </div>`;
+            }).join('');
+        }
+
+        // Thêm 1 dự đoán mới vào lịch sử
+        function addPredictionToHistory(sessionId, prediction) {
+            // Tránh trùng lặp
+            const existing = predictionHistory.find(p => String(p.sessionId) === String(sessionId));
+            if (existing) return;
+
+            predictionHistory.push({
+                sessionId: String(sessionId),
+                prediction: prediction,
+                actual: null,
+                status: 'pending'
+            });
+
+            // Giới hạn lịch sử lưu trữ (giữ 50 cái gần nhất)
+            if (predictionHistory.length > 50) {
+                predictionHistory = predictionHistory.slice(-50);
+            }
+
+            renderHistory();
+        }
+
+        // ==========================================
+        // 4. MENU CONTROL
+        // ==========================================
         function toggleMenu() {
             document.getElementById('menuOptions').classList.toggle('active');
         }
@@ -423,7 +610,9 @@
             lastSession = null;
         }
 
-        // Lấy API
+        // ==========================================
+        // 5. FETCH API + DỰ ĐOÁN
+        // ==========================================
         async function fetchDataAndPredict() {
             if (isFetching) return;
             isFetching = true;
@@ -437,20 +626,27 @@
                 const data = await response.json();
 
                 let currentSession = null;
+                let allSessions = [];
 
-                // Cấu trúc API: { list: [{ id: xxx }] }
-                if (data && data.list && Array.isArray(data.list) && data.list.length > 0) {
+                // Ưu tiên cấu trúc list
+                if (data && Array.isArray(data.list) && data.list.length > 0) {
+                    allSessions = data.list;
                     currentSession = data.list[0].id;
-                }
-                // Fallback cho cấu trúc khác
-                else if (data && data.data && Array.isArray(data.data) && data.data.length > 0) {
+                } else if (data && Array.isArray(data.data) && data.data.length > 0) {
+                    allSessions = data.data;
                     currentSession = data.data[0].id || data.data[0].session;
                 } else if (data && data.session) {
                     currentSession = data.session;
+                    allSessions = [data];
                 } else if (data && data.id) {
                     currentSession = data.id;
+                    allSessions = [data];
                 }
 
+                // Đối chiếu lịch sử trước
+                checkPendingPredictions(allSessions);
+
+                // Nếu có session mới -> chạy AI dự đoán
                 if (currentSession && String(currentSession) !== String(lastSession)) {
                     lastSession = String(currentSession);
                     let nextSessionId = parseInt(currentSession) + 1;
@@ -466,7 +662,7 @@
             }
         }
 
-        // CHẠY THUẬT TOÁN (Sẽ mất 5 giây ra kết quả)
+        // CHẠY THUẬT TOÁN (5 giây)
         function runAIAlgorithms(nextSessionId) {
             if (aiTimeout) clearTimeout(aiTimeout);
 
@@ -476,7 +672,6 @@
             document.getElementById('confidence-bar').style.width = "0%";
             document.getElementById('confidence-text').innerText = "Đang quét...";
 
-            // Xử lý mất 5 giây (5000ms) để đưa ra dự đoán
             aiTimeout = setTimeout(() => {
                 const isTai = Math.random() > 0.5;
                 const resultText = isTai ? "TÀI" : "XỈU";
@@ -485,12 +680,16 @@
 
                 document.getElementById('prediction-result').innerText = resultText;
                 document.getElementById('prediction-result').className = "result-text " + resultClass;
-
                 document.getElementById('confidence-bar').style.width = confidence + "%";
                 document.getElementById('confidence-text').innerText = "Độ tin cậy: " + confidence + "%";
+
+                // LƯU VÀO LỊCH SỬ
+                addPredictionToHistory(nextSessionId, resultText);
             }, 5000);
         }
 
+        // Khởi động
+        renderHistory();
         setInterval(fetchDataAndPredict, 3000);
         fetchDataAndPredict();
 
