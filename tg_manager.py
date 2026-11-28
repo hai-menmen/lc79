@@ -1,5 +1,4 @@
-# tg_manager.py — Quản lý phiên Telethon và vòng lặp gửi tin nhắn Telegram
-import os
+# tg_manager.py — Telethon đa người dùng (tự nhập TG_API_ID & TG_API_HASH trên Web)
 import time
 import random
 import asyncio
@@ -13,9 +12,6 @@ from telethon.sessions import StringSession
 import database as db
 
 logger = logging.getLogger("TGManager")
-
-TG_API_ID = int(os.getenv("TG_API_ID", "0") or "0")
-TG_API_HASH = os.getenv("TG_API_HASH", "").strip()
 
 
 class UserTGState:
@@ -43,11 +39,6 @@ def get_runtime(key_id: int) -> UserTGState:
     return STATES[key_id]
 
 
-def _check_api_creds():
-    if not TG_API_ID or not TG_API_HASH:
-        raise RuntimeError("Server chưa cấu hình TG_API_ID và TG_API_HASH trong Environment Variables.")
-
-
 async def ensure_client_connected(key_id: int) -> Optional[TelegramClient]:
     st = get_runtime(key_id)
     if st.client and st.client.is_connected():
@@ -56,11 +47,12 @@ async def ensure_client_connected(key_id: int) -> Optional[TelegramClient]:
 
     cfg = db.get_tg_config(key_id)
     sess_str = cfg.get("string_session") or ""
-    if not sess_str:
+    api_id = int(cfg.get("api_id") or 0)
+    api_hash = (cfg.get("api_hash") or "").strip()
+    if not sess_str or not api_id or not api_hash:
         return None
 
-    _check_api_creds()
-    client = TelegramClient(StringSession(sess_str), TG_API_ID, TG_API_HASH)
+    client = TelegramClient(StringSession(sess_str), api_id, api_hash)
     await client.connect()
     if await client.is_user_authorized():
         st.client = client
@@ -69,11 +61,27 @@ async def ensure_client_connected(key_id: int) -> Optional[TelegramClient]:
     return None
 
 
-async def send_otp(key_id: int, phone: str) -> Dict[str, Any]:
-    _check_api_creds()
+async def send_otp(key_id: int, api_id_raw: Any, api_hash_raw: str, phone: str) -> Dict[str, Any]:
+    cfg = db.get_tg_config(key_id)
+
+    raw_id = str(api_id_raw or "").strip()
+    if raw_id:
+        try:
+            api_id = int(raw_id)
+        except ValueError:
+            raise ValueError("TG_API_ID phải là dãy số hợp lệ.")
+    else:
+        api_id = int(cfg.get("api_id") or 0)
+
+    api_hash = str(api_hash_raw or "").strip() or (cfg.get("api_hash") or "").strip()
+    if api_id <= 0 or len(api_hash) < 10:
+        raise ValueError("Vui lòng nhập đầy đủ TG_API_ID và TG_API_HASH của bạn.")
+
     phone = phone.strip().replace(" ", "")
     if not phone.startswith("+"):
         raise ValueError("Số điện thoại phải có mã quốc gia (ví dụ: +84912345678).")
+
+    db.save_tg_config(key_id, api_id=api_id, api_hash=api_hash)
 
     st = get_runtime(key_id)
     if st.client:
@@ -82,9 +90,14 @@ async def send_otp(key_id: int, phone: str) -> Dict[str, Any]:
         except Exception:
             pass
 
-    client = TelegramClient(StringSession(), TG_API_ID, TG_API_HASH)
+    client = TelegramClient(StringSession(), api_id, api_hash)
     await client.connect()
-    sent = await client.send_code_request(phone)
+    try:
+        sent = await client.send_code_request(phone)
+    except Exception as e:
+        await client.disconnect()
+        raise ValueError(f"Không gửi được OTP (kiểm tra lại API_ID / API_HASH / SĐT): {e}")
+
     st.client = client
     st.pending_phone = phone
     st.phone_code_hash = sent.phone_code_hash
@@ -95,7 +108,7 @@ async def send_otp(key_id: int, phone: str) -> Dict[str, Any]:
 async def verify_otp(key_id: int, code: str, password_2fa: str = "") -> Dict[str, Any]:
     st = get_runtime(key_id)
     if not st.client or not st.pending_phone:
-        raise ValueError("Chưa gửi mã OTP. Hãy nhập số điện thoại và bấm Gửi OTP trước.")
+        raise ValueError("Chưa gửi mã OTP. Hãy nhập API_ID, API_HASH, SĐT và bấm Gửi OTP trước.")
 
     code = code.strip().replace(" ", "")
     try:
@@ -141,8 +154,15 @@ async def logout_tg(key_id: int):
             except Exception:
                 pass
         st.client = None
-    db.save_tg_config(key_id, phone="", string_session="", tg_account_name="")
-    st.add_log("Đã đăng xuất và xóa session Telegram.", "warn")
+    db.save_tg_config(
+        key_id,
+        api_id=0,
+        api_hash="",
+        phone="",
+        string_session="",
+        tg_account_name="",
+    )
+    st.add_log("Đã đăng xuất và xóa toàn bộ session + API Telegram.", "warn")
 
 
 async def _forwarder_loop(key_id: int):
@@ -151,7 +171,6 @@ async def _forwarder_loop(key_id: int):
     while st.running:
         try:
             cfg = db.get_tg_config(key_id)
-            interval = max(10, int(cfg.get("interval_sec") or 90))
             target_raw = (cfg.get("target") or "").strip().lstrip("@")
             pool = cfg.get("random_pool") or []
             use_rand = bool(cfg.get("use_random"))
@@ -178,7 +197,6 @@ async def _forwarder_loop(key_id: int):
         except Exception as e:
             st.add_log(f"[!] Lỗi gửi tin: {e}", "err")
 
-        # Chờ theo interval hiện tại
         cfg_wait = db.get_tg_config(key_id)
         wait_sec = max(10, int(cfg_wait.get("interval_sec") or 90))
         try:
@@ -197,7 +215,7 @@ async def start_loop(key_id: int):
     cfg = db.get_tg_config(key_id)
     client = await ensure_client_connected(key_id)
     if not client:
-        raise ValueError("Chưa đăng nhập tài khoản Telegram (cần nhập SĐT & OTP trước).")
+        raise ValueError("Chưa đăng nhập tài khoản Telegram (cần nhập API_ID, API_HASH, SĐT & OTP trước).")
     if not (cfg.get("target") or "").strip():
         raise ValueError("Chưa nhập Target (@bot hoặc @username nhận tin).")
     if cfg.get("use_random"):
@@ -240,6 +258,8 @@ def build_user_state(key_id: int) -> Dict[str, Any]:
     return {
         "tg_logged_in": bool(cfg.get("string_session")),
         "tg_account_name": cfg.get("tg_account_name") or "",
+        "api_id": int(cfg.get("api_id") or 0),
+        "has_api_hash": bool(cfg.get("api_hash")),
         "phone": cfg.get("phone") or "",
         "target": cfg.get("target") or "",
         "fixed_msg": cfg.get("fixed_msg") or "",

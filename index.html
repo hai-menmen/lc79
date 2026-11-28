@@ -282,8 +282,18 @@ h2{font-size:20px;font-weight:800;margin-bottom:6px}
         </div>
       </div>
 
-      <div id="tg-login-box" style="margin-top:10px">
-        <p class="muted">Đăng nhập tài khoản Telegram dùng để tự động gửi tin tới <code>@bot</code> hoặc <code>@username</code> đích.</p>
+             <div id="tg-login-box" style="margin-top:10px">
+        <p class="muted">Lấy <b>API ID</b> & <b>API Hash</b> tại <a href="https://my.telegram.org" target="_blank">my.telegram.org</a>, sau đó nhập cùng số điện thoại để đăng nhập Telegram gửi tin.</p>
+        <div class="btn-row">
+          <div class="field">
+            <label>TG_API_ID</label>
+            <input id="inp-tg-api-id" type="number" placeholder="Ví dụ: 35714074">
+          </div>
+          <div class="field">
+            <label>TG_API_HASH</label>
+            <input id="inp-tg-api-hash" type="password" placeholder="Nhập chuỗi API Hash">
+          </div>
+        </div>
         <div class="field">
           <label>Số điện thoại Telegram (có +84)</label>
           <input id="inp-tg-phone" type="text" placeholder="+84912345678">
@@ -693,6 +703,8 @@ h2{font-size:20px;font-weight:800;margin-bottom:6px}
     $("tg-acc-name").textContent = tg.tg_account_name || tg.phone || "Đã kết nối";
 
     if (!isPoll) {
+      if (tg.api_id) $("inp-tg-api-id").value = tg.api_id;
+      if (tg.has_api_hash) $("inp-tg-api-hash").placeholder = "Đã lưu (để trống nếu giữ nguyên)";
       $("cfg-target").value = tg.target || "";
       $("cfg-interval").value = tg.interval_sec || 90;
       $("cfg-mode").value = tg.use_random ? "1" : "0";
@@ -718,11 +730,13 @@ h2{font-size:20px;font-weight:800;margin-bottom:6px}
       : "Chưa có nhật ký gửi tin.";
   }
 
-  $("btn-send-otp").onclick = async () => {
+    $("btn-send-otp").onclick = async () => {
+    const api_id = $("inp-tg-api-id").value.trim();
+    const api_hash = $("inp-tg-api-hash").value.trim();
     const phone = $("inp-tg-phone").value.trim();
     $("btn-send-otp").disabled = true;
     try {
-      await api("/api/tg/send-otp", "POST", { phone });
+      await api("/api/tg/send-otp", "POST", { api_id, api_hash, phone });
       $("otp-box").style.display = "block";
       showMsg("msg-tg-auth", "Đã gửi mã OTP về ứng dụng Telegram của bạn.", true);
     } catch (e) {

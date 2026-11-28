@@ -254,16 +254,19 @@ async def api_bind_telegram(req: web.Request):
     db.bind_user_telegram(sess["key_id"], tg_handle)
     return web.json_response({"ok": True, "tg_handle": tg_handle})
 
-
 async def api_tg_send_otp(req: web.Request):
     sess = require_user(req)
     body = await req.json()
     try:
-        res = await tgm.send_otp(sess["key_id"], str(body.get("phone", "")))
+        res = await tgm.send_otp(
+            sess["key_id"],
+            body.get("api_id", ""),
+            str(body.get("api_hash", "")),
+            str(body.get("phone", "")),
+        )
         return web.json_response(res)
     except Exception as e:
         return web.json_response({"error": str(e)}, status=400)
-
 
 async def api_tg_verify_otp(req: web.Request):
     sess = require_user(req)

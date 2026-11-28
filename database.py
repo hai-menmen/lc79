@@ -1,4 +1,4 @@
-# database.py — SQLite Manager (Key, Đơn SePay, Hòm thông báo, Cấu hình Telegram)
+# database.py — SQLite Manager (Key, Đơn SePay, Hòm thông báo, Cấu hình Telegram + API ID/Hash)
 import os
 import json
 import time
@@ -88,6 +88,8 @@ def init_db(default_admin_key: str):
 
         CREATE TABLE IF NOT EXISTS tg_configs (
             key_id INTEGER PRIMARY KEY,
+            api_id INTEGER NOT NULL DEFAULT 0,
+            api_hash TEXT DEFAULT '',
             phone TEXT DEFAULT '',
             string_session TEXT DEFAULT '',
             tg_account_name TEXT DEFAULT '',
@@ -99,6 +101,17 @@ def init_db(default_admin_key: str):
             updated_at INTEGER NOT NULL
         );
         """)
+
+        # Tự bổ sung cột nếu DB cũ đã tồn tại trước bản cập nhật
+        for col_sql in (
+            "ALTER TABLE tg_configs ADD COLUMN api_id INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE tg_configs ADD COLUMN api_hash TEXT DEFAULT ''",
+        ):
+            try:
+                c.execute(col_sql)
+            except sqlite3.OperationalError:
+                pass
+
         row = c.execute("SELECT v FROM settings WHERE k='admin_key_hash'").fetchone()
         if not row:
             c.execute(
@@ -381,8 +394,8 @@ def get_tg_config(key_id: int) -> Dict[str, Any]:
 
 def save_tg_config(key_id: int, **kwargs):
     allowed = {
-        "phone", "string_session", "tg_account_name", "target",
-        "fixed_msg", "random_pool", "use_random", "interval_sec",
+        "api_id", "api_hash", "phone", "string_session", "tg_account_name",
+        "target", "fixed_msg", "random_pool", "use_random", "interval_sec",
     }
     fields = {}
     for k, v in kwargs.items():
