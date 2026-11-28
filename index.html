@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#06090b">
+<title>INDRA TELE-SYNC · AUTOMATION PANEL</title>
+<style>
+:root{
+  --bg:#06090b;
+  --surface:#0c1216;
+  --surface-2:#111a20;
+  --line:#1d2c35;
+  --line-bright:#00f5a0;
+  --accent:#00f5a0;
+  --accent-2:#00d9f5;
+  --danger:#ff4769;
+  --warn:#ffb830;
+  --text:#eaf6f2;
+  --dim:#7c97a3;
+  --mono:"SF Mono","JetBrains Mono","Consolas",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+body{
+  background-image:
+    linear-gradient(rgba(0,245,160,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,160,.035) 1px, transparent 1px);
+  background-size:28px 28px;
+  padding-bottom:36px;
+}
+a{color:var(--accent);text-decoration:none}
+
+/* Top Bar */
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;background:rgba(6,9,11,.9);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line)}
+.brand-wrap{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.brand-hex{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#04120e;
+  font-family:var(--mono);font-weight:900;font-size:15px;box-shadow:0 0 18px rgba(0,245,160,.35)}
+.brand-title{font-family:var(--mono);font-size:14px;font-weight:900;letter-spacing:1.4px}
+.brand-sub{font-size:10px;color:var(--dim);letter-spacing:.8px}
+.top-actions{display:flex;align-items:center;gap:8px}
+.pill-btn{position:relative;padding:8px 12px;border-radius:8px;border:1px solid var(--line);
+  background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px}
+.pill-btn:hover{border-color:var(--accent)}
+.badge-dot{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;
+  border-radius:999px;background:var(--danger);color:#fff;font-size:10px;font-weight:900;
+  display:none;align-items:center;justify-content:center}
+.badge-dot.show{display:flex}
+
+/* Layout */
+.container{max-width:760px;margin:0 auto;padding:18px 14px}
+.screen{display:none;animation:slideUp .25s ease}
+.screen.active{display:block}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px;position:relative}
+.panel::before{content:"";position:absolute;top:0;left:18px;right:18px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);opacity:.65}
+.kicker{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);text-transform:uppercase;margin-bottom:6px}
+h2{font-size:20px;font-weight:800;margin-bottom:6px}
+.muted{font-size:12px;color:var(--dim);line-height:1.55}
+
+.field{margin-top:14px}
+.field label{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);
+  text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;padding:12px 14px;border-radius:10px;
+  border:1px solid var(--line);background:#070c0f;color:var(--text);font-size:14px;
+  font-family:inherit;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(0,245,160,.12)}
+
+.btn{width:100%;padding:13px 16px;border-radius:10px;border:0;font-family:var(--mono);
+  font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;cursor:pointer;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#03130e;margin-top:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-outline{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.alert{margin-top:12px;padding:11px 13px;border-radius:9px;font-size:12px;font-weight:700;display:none}
+.alert.show{display:block}
+.alert.err{background:rgba(255,71,105,.12);border:1px solid rgba(255,71,105,.45);color:#ff8ca1}
+.alert.ok{background:rgba(0,245,160,.1);border:1px solid rgba(0,245,160,.45);color:var(--accent)}
+
+/* Plans Grid */
+.plans-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.plan-card{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+  padding:15px 13px;display:flex;flex-direction:column;justify-content:space-between;transition:.2s}
+.plan-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.plan-tag{font-family:var(--mono);font-size:9px;color:var(--accent-2);letter-spacing:1.4px}
+.plan-name{font-size:14px;font-weight:800;margin:4px 0}
+.plan-price{font-family:var(--mono);font-size:21px;font-weight:900;color:var(--accent);margin-bottom:10px}
+
+/* SePay Payment Box */
+.qr-wrap{background:#fff;padding:12px;border-radius:12px;width:230px;margin:14px auto;
+  border:2px solid var(--accent)}
+.qr-wrap img{display:block;width:100%;height:auto}
+.pay-row{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:10px 12px;background:#070c0f;border:1px solid var(--line);border-radius:9px;margin-top:8px;font-size:12px}
+.pay-row b{font-family:var(--mono);color:var(--accent)}
+.copy-mini{padding:5px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);
+  color:var(--text);font-size:10px;font-weight:800;cursor:pointer}
+
+/* Status & Terminal Logs */
+.bento-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat-box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat-box small{display:block;font-family:var(--mono);font-size:10px;color:var(--dim);margin-bottom:4px}
+.stat-box b{font-family:var(--mono);font-size:15px;color:var(--accent)}
+
+.pool-item{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:9px 11px;background:#070c0f;border:1px solid var(--line);border-radius:8px;margin-top:7px;font-size:13px}
+.terminal{background:#040709;border:1px solid var(--line);border-radius:10px;padding:12px;
+  font-family:var(--mono);font-size:11px;max-height:220px;overflow-y:auto;line-height:1.6}
+.log-ok{color:var(--accent)}.log-err{color:var(--danger)}.log-warn{color:var(--warn)}.log-info{color:var(--dim)}
+
+/* Inbox & Admin Cards */
+.inbox-item,.adm-card{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;
+  padding:13px;margin-top:10px}
+.key-box{margin-top:8px;padding:10px;border-radius:8px;background:#05090c;border:1px dashed var(--accent);
+  font-family:var(--mono);font-size:14px;font-weight:900;color:var(--accent);
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+.modal{position:fixed;inset:0;z-index:60;background:rgba(3,6,9,.85);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;padding:14px}
+.modal.show{display:flex}
+.modal-card{width:100%;max-width:440px;max-height:88vh;overflow-y:auto}
+
+.footer-admin{margin-top:16px;padding:12px;border-radius:10px;background:rgba(0,245,160,.05);
+  border:1px solid rgba(0,245,160,.2);display:flex;justify-content:space-between;align-items:center;
+  font-size:12px;gap:10px;flex-wrap:wrap}
+
+#toast{position:fixed;bottom:16px;right:16px;z-index:99;display:flex;flex-direction:column;gap:8px;max-width:310px}
+.toast{padding:11px 14px;border-radius:10px;background:#0d171d;border:1px solid var(--accent);
+  color:var(--text);font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.toast.err{border-color:var(--danger);color:#ff94a8}
+
+@media(max-width:520px){
+  .plans-grid,.bento-stats,.btn-row{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div id="secretAdminLogo" class="brand-wrap" title="INDRA TELE-SYNC">
+    <div class="brand-hex">IN</div>
+    <div>
+      <div class="brand-title">INDRA TELE-SYNC</div>
+      <div class="brand-sub">AUTO TELEGRAM MESSENGER</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="btn-open-inbox" class="pill-btn">
+      🔔 Hòm thông báo
+      <span id="inbox-badge" class="badge-dot">0</span>
+    </button>
+    <a href="https://t.me/indra6688" target="_blank" class="pill-btn">@indra6688</a>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- 1. MÀN HÌNH NHẬP KEY + MUA GÓI SEPAY -->
+  <section id="scr-home" class="screen active">
+    <div class="panel">
+      <div class="kicker">ACCESS GATEWAY</div>
+      <h2>Kích hoạt License Key</h2>
+      <p class="muted">Nhập key đã mua để mở trình gửi tin nhắn Telegram tự động. Key sau khi thanh toán SePay sẽ tự động gửi về <b>Hòm thông báo</b>.</p>
+
+      <div class="field">
+        <label>Mã Key kích hoạt</label>
+        <input id="inp-key" type="text" placeholder="INDRA-XXXX-XXXX-XXXX" autocomplete="off">
+      </div>
+      <div class="btn-row">
+        <button id="btn-key-login" class="btn">Kích hoạt Key</button>
+        <button id="btn-go-buy" class="btn btn-outline">Mua Key qua SePay</button>
+      </div>
+      <div id="msg-key" class="alert"></div>
+
+      <div class="footer-admin">
+        <span>Hỗ trợ & Cấp key trực tiếp qua Telegram Admin:</span>
+        <a href="https://t.me/indra6688" target="_blank" style="font-family:var(--mono);font-weight:900">@indra6688 ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. MÀN HÌNH CHỌN GÓI SEPAY -->
+  <section id="scr-buy" class="screen">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div>
+          <div class="kicker">SEPAY AUTO CHECKOUT</div>
+          <h2>Chọn gói kích hoạt</h2>
+        </div>
+        <button id="btn-back-home" class="copy-mini" style="padding:8px 12px">← Quay lại</button>
+      </div>
+      <p class="muted">Quét QR SePay — Hệ thống tự động đối soát trong 5–15 giây và gửi key thẳng về <b>Hòm thông báo</b> trên trình duyệt này.</p>
+      <div id="plans-grid" class="plans-grid"></div>
+    </div>
+  </section>
+
+  <!-- 3. MÀN HÌNH THANH TOÁN SEPAY QR -->
+  <section id="scr-pay" class="screen">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div>
+          <div class="kicker">SEPAY REALTIME GATEWAY</div>
+          <h2 id="pay-plan-name">Thanh toán đơn hàng</h2>
+        </div>
+        <button id="btn-cancel-pay" class="copy-mini" style="padding:8px 12px">← Chọn lại</button>
+      </div>
+      <p class="muted" id="pay-timer" style="color:var(--warn);font-family:var(--mono);font-weight:800">Đang chờ chuyển khoản...</p>
+
+      <div class="qr-wrap"><img id="pay-qr" src="" alt="SePay QR"></div>
+
+      <div class="pay-row"><span>Ngân hàng</span><b id="pay-bank">---</b></div>
+      <div class="pay-row">
+        <span>Số tài khoản: <b id="pay-acc">---</b></span>
+        <button class="copy-mini" onclick="copyEl('pay-acc')">Copy</button>
+      </div>
+      <div class="pay-row"><span>Chủ tài khoản</span><b id="pay-holder">---</b></div>
+      <div class="pay-row">
+        <span>Số tiền: <b id="pay-amount">0đ</b></span>
+        <button class="copy-mini" onclick="copyRaw(currentOrderAmount)">Copy</button>
+      </div>
+      <div class="pay-row">
+        <span>Nội dung CK (bắt buộc): <b id="pay-code">---</b></span>
+        <button class="copy-mini" onclick="copyEl('pay-code')">Copy</button>
+      </div>
+
+      <div id="msg-pay" class="alert"></div>
+      <div class="footer-admin">
+        <span>Chuyển nhầm nội dung hoặc quá 2 phút chưa nhận key?</span>
+        <a href="https://t.me/indra6688" target="_blank" style="font-weight:900">Nhắn @indra6688</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. BẮT BUỘC NHẬP TELEGRAM SAU KHI KÍCH HOẠT KEY -->
+  <section id="scr-bind-tg" class="screen">
+    <div class="panel">
+      <div class="kicker">STEP 2 · VERIFICATION</div>
+      <h2>Xác nhận tài khoản Telegram</h2>
+      <p class="muted">Key hợp lệ! Trước khi sử dụng hệ thống gửi tin nhắn tự động, bạn bắt buộc phải nhập <b>@username</b> hoặc <b>số điện thoại Telegram</b> của mình để lưu định danh.</p>
+      <div class="field">
+        <label>Telegram của bạn (@username hoặc +84...)</label>
+        <input id="inp-bind-tg" type="text" placeholder="Ví dụ: @ten_cua_ban hoặc +84912345678">
+      </div>
+      <button id="btn-bind-tg" class="btn">Xác nhận & Vào bảng điều khiển</button>
+      <div id="msg-bind" class="alert"></div>
+    </div>
+  </section>
+
+  <!-- 5. BẢNG ĐIỀU KHIỂN GỬI TIN NHẮN TELEGRAM (GIỐNG KEEPALIVE.PY) -->
+  <section id="scr-dash" class="screen">
+    <div class="bento-stats">
+      <div class="stat-box"><small>TRẠNG THÁI GỬI</small><b id="st-run">ĐANG DỪNG</b></div>
+      <div class="stat-box"><small>ĐÃ GỬI</small><b id="st-count">0 tin</b></div>
+      <div class="stat-box"><small>HẠN LICENSE</small><b id="st-exp" style="font-size:12px">---</b></div>
+    </div>
+
+    <!-- Bước A: Kết nối tài khoản Telegram qua Telethon OTP -->
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div>
+          <div class="kicker">TELETHON SESSION</div>
+          <h2>Tài khoản Telegram gửi tin</h2>
+        </div>
+        <button id="btn-user-logout" class="copy-mini" style="padding:7px 11px">Đăng xuất Web</button>
+      </div>
+
+      <div id="tg-connected-box" style="display:none;margin-top:12px">
+        <div class="pay-row">
+          <span>Đã đăng nhập: <b id="tg-acc-name">---</b></span>
+          <button id="btn-tg-logout" class="copy-mini" style="color:var(--danger)">Ngắt Acc TG</button>
+        </div>
+      </div>
+
+      <div id="tg-login-box" style="margin-top:10px">
+        <p class="muted">Đăng nhập tài khoản Telegram dùng để tự động gửi tin tới <code>@bot</code> hoặc <code>@username</code> đích.</p>
+        <div class="field">
+          <label>Số điện thoại Telegram (có +84)</label>
+          <input id="inp-tg-phone" type="text" placeholder="+84912345678">
+        </div>
+        <button id="btn-send-otp" class="btn btn-outline">1. Gửi mã OTP Telegram</button>
+
+        <div id="otp-box" style="display:none;margin-top:12px">
+          <div class="field">
+            <label>Mã OTP Telegram gửi về máy</label>
+            <input id="inp-tg-otp" type="text" placeholder="Nhập mã 5 số">
+          </div>
+          <div id="box-2fa" class="field" style="display:none">
+            <label>Mật khẩu 2 lớp (2FA Cloud Password)</label>
+            <input id="inp-tg-2fa" type="password" placeholder="Nhập mật khẩu 2FA">
+          </div>
+          <button id="btn-verify-otp" class="btn">2. Xác nhận đăng nhập Telegram</button>
+        </div>
+      </div>
+      <div id="msg-tg-auth" class="alert"></div>
+    </div>
+
+    <!-- Bước B: Cấu hình Target, Tin cố định, Kho Random, Interval -->
+    <div class="panel">
+      <div class="kicker">AUTO MESSENGER CONFIG</div>
+      <h2>Cấu hình gửi tin nhắn tự động</h2>
+
+      <div class="btn-row">
+        <div class="field">
+          <label>Target nhận tin (@bot / @user)</label>
+          <input id="cfg-target" type="text" placeholder="@ten_bot_nhan_tin">
+        </div>
+        <div class="field">
+          <label>Giãn cách gửi (giây, >= 10s)</label>
+          <input id="cfg-interval" type="number" min="10" value="90">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Chế độ nội dung</label>
+        <select id="cfg-mode">
+          <option value="0">📌 Gửi tin nhắn cố định</option>
+          <option value="1">🎲 Gửi ngẫu nhiên từ Kho Pool</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Nội dung tin nhắn cố định</label>
+        <textarea id="cfg-fixed" rows="2" placeholder="Nhập nội dung sẽ tự động gửi lặp lại..."></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-save-tg" class="btn btn-outline">Lưu cấu hình</button>
+        <button id="btn-run-tg" class="btn">▶ Bắt đầu gửi tin</button>
+      </div>
+      <div id="msg-tg-cfg" class="alert"></div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="kicker">RANDOM POOL (/addrand)</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input id="inp-pool" type="text" placeholder="Thêm 1 mẫu tin nhắn ngẫu nhiên..."
+          style="flex:1;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:#070c0f;color:#fff">
+        <button id="btn-add-pool" class="copy-mini" style="padding:0 14px;color:var(--accent)">+ Thêm</button>
+        <button id="btn-clear-pool" class="copy-mini" style="padding:0 12px;color:var(--danger)">Xóa hết</button>
+      </div>
+      <div id="pool-list"></div>
+    </div>
+
+    <!-- Bước C: Terminal Logs -->
+    <div class="panel">
+      <div class="kicker">LIVE OUTPUT TERMINAL</div>
+      <div id="tg-logs" class="terminal">Chưa có nhật ký gửi tin.</div>
+    </div>
+  </section>
+
+  <!-- 6. ADMIN PANEL -->
+  <section id="scr-admin" class="screen">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <div class="kicker">ADMIN @INDRA6688</div>
+          <h2>Quản trị Hệ thống & SePay</h2>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="btn-adm-reload" class="copy-mini" style="padding:8px 12px">Làm mới</button>
+          <button id="btn-adm-out" class="copy-mini" style="padding:8px 12px;color:var(--danger)">Thoát</button>
+        </div>
+      </div>
+
+      <div class="bento-stats" style="margin-top:14px">
+        <div class="stat-box"><small>DOANH THU</small><b id="adm-rev">0đ</b></div>
+        <div class="stat-box"><small>TỔNG KEY</small><b id="adm-kcount">0</b></div>
+        <div class="stat-box"><small>BOT ĐANG CHẠY</small><b id="adm-run">0</b></div>
+      </div>
+
+      <div class="kicker" style="margin-top:14px">TẠO KEY THỦ CÔNG</div>
+      <div class="btn-row">
+        <div class="field">
+          <label>Chọn gói</label>
+          <select id="adm-plan">
+            <option value="Gói 1 Giờ|1|15000">1 Giờ — 15,000đ</option>
+            <option value="Gói 1 Ngày|24|35000">1 Ngày — 35,000đ</option>
+            <option value="Gói 3 Ngày|72|75000">3 Ngày — 75,000đ</option>
+            <option value="Gói 1 Tuần|168|150000">1 Tuần — 150,000đ</option>
+            <option value="Gói 1 Tháng|720|299000">1 Tháng — 299,000đ</option>
+            <option value="Gói Vĩnh Viễn|0|499000">Vĩnh Viễn — 499,000đ</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Key tùy chỉnh (tùy chọn)</label>
+          <input id="adm-ckey" type="text" placeholder="Để trống tự sinh">
+        </div>
+      </div>
+      <button id="btn-adm-create" class="btn">Tạo Key mới</button>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="kicker">ĐƠN THANH TOÁN SEPAY (DUYỆT TAY NẾU CẦN)</div>
+      <div id="adm-orders"></div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="kicker">DANH SÁCH KEY & TELEGRAM KHÁCH</div>
+      <div id="adm-keys"></div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="kicker">ĐỔI KEY ĐĂNG NHẬP ADMIN</div>
+      <div class="btn-row">
+        <div class="field"><label>Key cũ</label><input id="adm-old" type="password"></div>
+        <div class="field"><label>Key mới (>=8 ký tự)</label><input id="adm-new" type="password"></div>
+      </div>
+      <button id="btn-adm-chkey" class="btn btn-outline">Cập nhật Key Admin</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- Modal Hòm thông báo -->
+<div id="modal-inbox" class="modal">
+  <div class="panel modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div>
+        <div class="kicker">NOTIFICATION INBOX</div>
+        <h2>Hòm thông báo</h2>
+      </div>
+      <button id="btn-close-inbox" class="copy-mini" style="padding:7px 12px">Đóng</button>
+    </div>
+    <p class="muted">Key tự động trả về đây ngay khi SePay xác nhận thanh toán thành công.</p>
+    <div id="inbox-list" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<!-- Modal Đăng nhập Admin (chạm 5 lần vào logo góc trái) -->
+<div id="modal-admin" class="modal">
+  <div class="panel modal-card">
+    <div class="kicker">RESTRICTED AREA</div>
+    <h2>Đăng nhập Admin</h2>
+    <div class="field">
+      <label>Admin Secret Key</label>
+      <input id="inp-admin-key" type="password" placeholder="Nhập Key Admin...">
+    </div>
+    <button id="btn-adm-login" class="btn">Xác thực Admin</button>
+    <button id="btn-adm-close" class="btn btn-outline">Hủy</button>
+    <div id="msg-adm" class="alert"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n || 0).toLocaleString("vi-VN");
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+  // Mã thiết bị cố định để nhận Key về Hòm thông báo
+  let deviceId = localStorage.getItem("indra_dev_id");
+  if (!deviceId) {
+    deviceId = "DEV-" + Math.random().toString(36).slice(2, 10).toUpperCase() + Date.now().toString(36).toUpperCase();
+    localStorage.setItem("indra_dev_id", deviceId);
+  }
+
+  let authToken = sessionStorage.getItem("indra_token") || "";
+  let authRole = sessionStorage.getItem("indra_role") || "";
+  let currentOrderCode = "";
+  window.currentOrderAmount = 0;
+  let orderPollTimer = null;
+  let dashPollTimer = null;
+  let tgRunning = false;
+
+  function toast(text, err = false) {
+    const el = document.createElement("div");
+    el.className = "toast" + (err ? " err" : "");
+    el.textContent = text;
+    $("toast").appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  function showMsg(id, text, ok = false) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = `alert show ${ok ? "ok" : "err"}`;
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    $(id).classList.add("active");
+    if (id !== "scr-pay" && orderPollTimer) { clearInterval(orderPollTimer); orderPollTimer = null; }
+    if (id !== "scr-dash" && dashPollTimer) { clearInterval(dashPollTimer); dashPollTimer = null; }
+  }
+
+  async function api(path, method = "GET", body = null) {
+    const headers = { "Content-Type": "application/json" };
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : null });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  window.copyRaw = (val) => {
+    navigator.clipboard?.writeText(String(val));
+    toast("Đã sao chép: " + val);
+  };
+  window.copyEl = (id) => copyRaw($(id).textContent.trim());
+
+  // ── Chạm 5 lần vào logo INDRA để mở cổng Admin ──
+  let taps = 0, tapReset = null;
+  $("secretAdminLogo").onclick = () => {
+    taps++;
+    clearTimeout(tapReset);
+    tapReset = setTimeout(() => taps = 0, 1600);
+    if (taps >= 5) {
+      taps = 0;
+      $("modal-admin").classList.add("show");
+      $("inp-admin-key").focus();
+    }
+  };
+  $("btn-adm-close").onclick = () => $("modal-admin").classList.remove("show");
+
+  // ── Hòm thông báo ──
+  async function refreshInbox(openModal = false) {
+    try {
+      const data = await api(`/api/inbox?device_id=${encodeURIComponent(deviceId)}`);
+      const badge = $("inbox-badge");
+      if (data.unread > 0) {
+        badge.textContent = data.unread;
+        badge.classList.add("show");
+      } else {
+        badge.classList.remove("show");
+      }
+      if (openModal) {
+        const box = $("inbox-list");
+        if (!data.items.length) {
+          box.innerHTML = `<div class="muted" style="text-align:center;padding:24px 0">Hòm thông báo đang trống.</div>`;
+        } else {
+          box.innerHTML = data.items.map(n => `
+            <div class="inbox-item">
+              <div style="font-size:13px;font-weight:800;color:var(--accent)">${esc(n.title)}</div>
+              <div class="muted" style="margin-top:4px">${esc(n.content)}</div>
+              ${n.key_code ? `
+                <div class="key-box">
+                  <span>${esc(n.key_code)}</span>
+                  <div style="display:flex;gap:6px">
+                    <button class="copy-mini" onclick="copyRaw('${esc(n.key_code)}')">Copy</button>
+                    <button class="copy-mini" style="color:var(--accent)" onclick="useInboxKey('${esc(n.key_code)}')">Dùng ngay</button>
+                  </div>
+                </div>` : ""}
+              <div class="muted" style="font-size:10px;margin-top:6px">${new Date(n.created_at * 1000).toLocaleString("vi-VN")}</div>
+            </div>`).join("");
+        }
+        $("modal-inbox").classList.add("show");
+        if (data.unread > 0) {
+          await api("/api/inbox/read", "POST", { device_id: deviceId });
+          badge.classList.remove("show");
+        }
+      }
+    } catch {}
+  }
+
+  window.useInboxKey = (code) => {
+    $("modal-inbox").classList.remove("show");
+    showScreen("scr-home");
+    $("inp-key").value = code;
+    $("btn-key-login").click();
+  };
+
+  $("btn-open-inbox").onclick = () => refreshInbox(true);
+  $("btn-close-inbox").onclick = () => $("modal-inbox").classList.remove("show");
+
+  // ── Mua gói SePay ──
+  $("btn-go-buy").onclick = async () => {
+    showScreen("scr-buy");
+    const data = await api("/api/plans");
+    $("plans-grid").innerHTML = data.plans.map(p => `
+      <div class="plan-card">
+        <div>
+          <div class="plan-tag">${esc(p.tag)}</div>
+          <div class="plan-name">${esc(p.name)}</div>
+          <div class="plan-price">${fmt(p.price)}đ</div>
+        </div>
+        <button class="btn" style="margin-top:4px;padding:10px" onclick="selectPlan('${esc(p.id)}')">Chọn gói SePay</button>
+      </div>`).join("");
+  };
+  $("btn-back-home").onclick = () => showScreen("scr-home");
+  $("btn-cancel-pay").onclick = () => showScreen("scr-buy");
+
+  window.selectPlan = async (planId) => {
+    try {
+      const data = await api("/api/orders/create", "POST", { plan_id: planId, device_id: deviceId });
+      const p = data.payment;
+      const o = data.order;
+      currentOrderCode = o.order_code;
+      window.currentOrderAmount = p.amount;
+
+      $("pay-plan-name").textContent = o.plan_name;
+      $("pay-qr").src = p.qr_url;
+      $("pay-bank").textContent = p.bank;
+      $("pay-acc").textContent = p.account;
+      $("pay-holder").textContent = p.holder || "ADMIN";
+      $("pay-amount").textContent = fmt(p.amount) + "đ";
+      $("pay-code").textContent = p.content;
+      $("msg-pay").className = "alert";
+      showScreen("scr-pay");
+
+      // Kiểm tra trạng thái SePay mỗi 3 giây
+      orderPollTimer = setInterval(async () => {
+        try {
+          const st = await api(`/api/orders/${encodeURIComponent(currentOrderCode)}`);
+          const left = Math.max(0, st.expires_at - Math.floor(Date.now() / 1000));
+          const mm = String(Math.floor(left / 60)).padStart(2, "0");
+          const ss = String(left % 60).padStart(2, "0");
+          $("pay-timer").textContent = `Đang chờ SePay xác nhận tự động... (${mm}:${ss})`;
+
+          if (st.status === "paid") {
+            clearInterval(orderPollTimer);
+            orderPollTimer = null;
+            showMsg("msg-pay", `Thanh toán thành công! Key ${st.key_code} đã gửi vào Hòm thông báo.`, true);
+            toast("Thanh toán thành công! Đang mở Hòm thông báo...");
+            setTimeout(() => refreshInbox(true), 900);
+          } else if (st.status === "expired") {
+            clearInterval(orderPollTimer);
+            orderPollTimer = null;
+            showMsg("msg-pay", "Đơn thanh toán đã hết hạn. Vui lòng tạo lại đơn mới.");
+          }
+        } catch {}
+      }, 3000);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+
+  // ── Kích hoạt Key -> Bắt buộc nhập Telegram ──
+  $("btn-key-login").onclick = async () => {
+    const key = $("inp-key").value.trim();
+    if (!key) return showMsg("msg-key", "Vui lòng nhập Key.");
+    try {
+      const data = await api("/api/auth/key-login", "POST", { key, device_id: deviceId });
+      authToken = data.token;
+      authRole = "user";
+      sessionStorage.setItem("indra_token", authToken);
+      sessionStorage.setItem("indra_role", authRole);
+      if (data.needs_telegram) showScreen("scr-bind-tg");
+      else await loadDashboard();
+    } catch (e) {
+      showMsg("msg-key", e.message);
+    }
+  };
+
+  $("btn-bind-tg").onclick = async () => {
+    const telegram = $("inp-bind-tg").value.trim();
+    if (!telegram) return showMsg("msg-bind", "Bắt buộc nhập Telegram của bạn.");
+    try {
+      await api("/api/user/bind-telegram", "POST", { telegram });
+      toast("Đã lưu Telegram định danh!");
+      await loadDashboard();
+    } catch (e) {
+      showMsg("msg-bind", e.message);
+    }
+  };
+
+  // ── Dashboard Telegram Forwarder ──
+  async function loadDashboard() {
+    try {
+      const data = await api("/api/me");
+      if (data.needs_telegram) { showScreen("scr-bind-tg"); return; }
+      showScreen("scr-dash");
+      renderTG(data.key, data.tg);
+      if (dashPollTimer) clearInterval(dashPollTimer);
+      dashPollTimer = setInterval(async () => {
+        try {
+          const fresh = await api("/api/me");
+          renderTG(fresh.key, fresh.tg, true);
+        } catch {}
+      }, 4000);
+    } catch {
+      logoutAll();
+    }
+  }
+
+  function renderTG(key, tg, isPoll = false) {
+    tgRunning = !!tg.running;
+    $("st-run").textContent = tgRunning ? "🟢 ĐANG GỬI" : "⚪ ĐANG DỪNG";
+    $("st-run").style.color = tgRunning ? "var(--accent)" : "var(--dim)";
+    $("st-count").textContent = `${tg.sent_count || 0} tin`;
+    $("st-exp").textContent = key?.expires_at ? new Date(key.expires_at * 1000).toLocaleDateString("vi-VN") : "Vĩnh viễn";
+
+    $("tg-connected-box").style.display = tg.tg_logged_in ? "block" : "none";
+    $("tg-login-box").style.display = tg.tg_logged_in ? "none" : "block";
+    $("tg-acc-name").textContent = tg.tg_account_name || tg.phone || "Đã kết nối";
+
+    if (!isPoll) {
+      $("cfg-target").value = tg.target || "";
+      $("cfg-interval").value = tg.interval_sec || 90;
+      $("cfg-mode").value = tg.use_random ? "1" : "0";
+      $("cfg-fixed").value = tg.fixed_msg || "";
+    }
+
+    const btnRun = $("btn-run-tg");
+    btnRun.textContent = tgRunning ? "⏹ Dừng gửi tin" : "▶ Bắt đầu gửi tin";
+    btnRun.className = tgRunning ? "btn btn-danger" : "btn";
+
+    const poolBox = $("pool-list");
+    const pool = tg.random_pool || [];
+    poolBox.innerHTML = pool.length ? pool.map((m, i) => `
+      <div class="pool-item">
+        <span>${i + 1}. ${esc(m)}</span>
+        <button class="copy-mini" style="color:var(--danger)" onclick="delPool(${i})">Xóa</button>
+      </div>`).join("") : `<div class="muted" style="margin-top:8px">Kho tin ngẫu nhiên trống.</div>`;
+
+    const logBox = $("tg-logs");
+    const logs = tg.logs || [];
+    logBox.innerHTML = logs.length
+      ? logs.map(l => `<div class="log-${esc(l.level)}">[${esc(l.time)}] ${esc(l.text)}</div>`).join("")
+      : "Chưa có nhật ký gửi tin.";
+  }
+
+  $("btn-send-otp").onclick = async () => {
+    const phone = $("inp-tg-phone").value.trim();
+    $("btn-send-otp").disabled = true;
+    try {
+      await api("/api/tg/send-otp", "POST", { phone });
+      $("otp-box").style.display = "block";
+      showMsg("msg-tg-auth", "Đã gửi mã OTP về ứng dụng Telegram của bạn.", true);
+    } catch (e) {
+      showMsg("msg-tg-auth", e.message);
+    } finally {
+      $("btn-send-otp").disabled = false;
+    }
+  };
+
+  $("btn-verify-otp").onclick = async () => {
+    const code = $("inp-tg-otp").value.trim();
+    const password_2fa = $("inp-tg-2fa").value.trim();
+    $("btn-verify-otp").disabled = true;
+    try {
+      const res = await api("/api/tg/verify-otp", "POST", { code, password_2fa });
+      if (res.need_2fa) {
+        $("box-2fa").style.display = "block";
+        showMsg("msg-tg-auth", res.message);
+      } else {
+        showMsg("msg-tg-auth", "Kết nối Telegram thành công!", true);
+        await loadDashboard();
+      }
+    } catch (e) {
+      showMsg("msg-tg-auth", e.message);
+    } finally {
+      $("btn-verify-otp").disabled = false;
+    }
+  };
+
+  $("btn-tg-logout").onclick = async () => {
+    await api("/api/tg/logout", "POST");
+    toast("Đã ngắt tài khoản Telegram.");
+    await loadDashboard();
+  };
+
+  $("btn-save-tg").onclick = async () => {
+    try {
+      const res = await api("/api/tg/config", "POST", {
+        target: $("cfg-target").value.trim(),
+        interval_sec: Number($("cfg-interval").value),
+        use_random: $("cfg-mode").value === "1",
+        fixed_msg: $("cfg-fixed").value.trim(),
+      });
+      renderTG({ expires_at: 0 }, res.tg, false);
+      showMsg("msg-tg-cfg", "Đã lưu cấu hình gửi tin!", true);
+    } catch (e) { showMsg("msg-tg-cfg", e.message); }
+  };
+
+  $("btn-run-tg").onclick = async () => {
+    try {
+      if (tgRunning) {
+        await api("/api/tg/stop", "POST");
+        toast("Đã dừng gửi tin nhắn.");
+      } else {
+        await api("/api/tg/config", "POST", {
+          target: $("cfg-target").value.trim(),
+          interval_sec: Number($("cfg-interval").value),
+          use_random: $("cfg-mode").value === "1",
+          fixed_msg: $("cfg-fixed").value.trim(),
+        });
+        await api("/api/tg/run", "POST");
+        toast("Đã bắt đầu tự động gửi tin nhắn Telegram!");
+      }
+      await loadDashboard();
+    } catch (e) { showMsg("msg-tg-cfg", e.message); }
+  };
+
+  $("btn-add-pool").onclick = async () => {
+    const text = $("inp-pool").value.trim();
+    if (!text) return;
+    await api("/api/tg/pool/add", "POST", { text });
+    $("inp-pool").value = "";
+    await loadDashboard();
+  };
+  window.delPool = async (idx) => { await api(`/api/tg/pool/${idx}`, "DELETE"); await loadDashboard(); };
+  $("btn-clear-pool").onclick = async () => { await api("/api/tg/pool/clear", "POST"); await loadDashboard(); };
+
+  // ── Admin Panel ──
+  $("btn-adm-login").onclick = async () => {
+    try {
+      const data = await api("/api/auth/admin-login", "POST", { admin_key: $("inp-admin-key").value.trim() });
+      authToken = data.token; authRole = "admin";
+      sessionStorage.setItem("indra_token", authToken);
+      sessionStorage.setItem("indra_role", authRole);
+      $("inp-admin-key").value = "";
+      $("modal-admin").classList.remove("show");
+      await loadAdmin();
+    } catch (e) { showMsg("msg-adm", e.message); }
+  };
+
+  async function loadAdmin() {
+    try {
+      const d = await api("/api/admin/overview");
+      showScreen("scr-admin");
+      $("adm-rev").textContent = fmt(d.revenue) + "đ";
+      $("adm-kcount").textContent = d.total_keys;
+      $("adm-run").textContent = d.running_bots;
+
+      $("adm-orders").innerHTML = d.orders.length ? d.orders.map(o => `
+        <div class="adm-card">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <b style="font-family:var(--mono)">${esc(o.order_code)} · ${fmt(o.amount)}đ</b>
+            <span style="font-size:11px;color:${o.status==='paid'?'var(--accent)':'var(--warn)'}">${esc(o.status).toUpperCase()}</span>
+          </div>
+          <div class="muted" style="margin-top:4px">${esc(o.plan_name)} ${o.key_code ? "· Key: " + esc(o.key_code) : ""}</div>
+          ${o.status !== "paid" ? `<button class="copy-mini" style="margin-top:8px;color:var(--accent)" onclick="admApprove(${o.id})">✓ Duyệt tay & Gửi key về Hòm thông báo</button>` : ""}
+        </div>`).join("") : `<div class="muted">Chưa có đơn SePay nào.</div>`;
+
+      $("adm-keys").innerHTML = d.keys.length ? d.keys.map(k => `
+        <div class="adm-card">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <b style="font-family:var(--mono)">${esc(k.key_code)}</b>
+            <span style="font-size:11px;color:var(--accent-2)">${esc(k.status).toUpperCase()}</span>
+          </div>
+          <div class="muted" style="margin-top:4px">Gói: ${esc(k.plan_name)} · TG khách: <b>${esc(k.tg_handle || "Chưa nhập")}</b></div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="copy-mini" onclick="copyRaw('${esc(k.key_code)}')">Copy</button>
+            <button class="copy-mini" onclick="admKeyAct(${k.id},'revoke')">Thu hồi</button>
+            <button class="copy-mini" style="color:var(--danger)" onclick="admKeyAct(${k.id},'delete')">Xóa</button>
+          </div>
+        </div>`).join("") : `<div class="muted">Chưa có key nào.</div>`;
+    } catch { logoutAll(); }
+  }
+
+  window.admApprove = async (id) => {
+    await api(`/api/admin/orders/${id}/approve`, "POST");
+    toast("Đã duyệt đơn và gửi key về Hòm thông báo của khách!");
+    loadAdmin();
+  };
+  window.admKeyAct = async (id, act) => {
+    if (act === "revoke") await api(`/api/admin/keys/${id}/revoke`, "POST");
+    if (act === "delete") await api(`/api/admin/keys/${id}`, "DELETE");
+    toast("Đã cập nhật key.");
+    loadAdmin();
+  };
+  $("btn-adm-reload").onclick = loadAdmin;
+  $("btn-adm-create").onclick = async () => {
+    const [plan_name, hours, price] = $("adm-plan").value.split("|");
+    try {
+      const r = await api("/api/admin/keys", "POST", {
+        plan_name, duration_hours: Number(hours), price: Number(price), custom_key: $("adm-ckey").value.trim()
+      });
+      $("adm-ckey").value = "";
+      toast("Đã tạo key: " + r.key.key_code);
+      loadAdmin();
+    } catch (e) { toast(e.message, true); }
+  };
+  $("btn-adm-chkey").onclick = async () => {
+    try {
+      const r = await api("/api/admin/change-key", "POST", {
+        old_key: $("adm-old").value.trim(), new_key: $("adm-new").value.trim()
+      });
+      authToken = r.token;
+      sessionStorage.setItem("indra_token", authToken);
+      $("adm-old").value = ""; $("adm-new").value = "";
+      toast("Đã đổi Key Admin thành công!");
+    } catch (e) { toast(e.message, true); }
+  };
+
+  async function logoutAll() {
+    if (authToken) await api("/api/auth/logout", "POST").catch(() => {});
+    authToken = ""; authRole = "";
+    sessionStorage.clear();
+    showScreen("scr-home");
+  }
+  $("btn-user-logout").onclick = logoutAll;
+  $("btn-adm-out").onclick = logoutAll;
+
+  // Khởi tạo ban đầu
+  refreshInbox(false);
+  if (authToken && authRole === "admin") loadAdmin();
+  else if (authToken && authRole === "user") loadDashboard();
+})();
+</script>
+</body>
+</html>
